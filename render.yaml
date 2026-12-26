@@ -1,0 +1,54 @@
+# Render Blueprint. Secrets marked sync:false are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: interviewpro-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/v1/health/
+    preDeployCommand: python manage.py migrate --noinput && python manage.py seed_platform
+    envVars:
+      - { key: DJANGO_SETTINGS_MODULE, value: config.settings.prod }
+      - { key: SECRET_KEY, generateValue: true }   # 50+ random chars; prod refuses weaker keys
+      - { key: DATABASE_URL, fromDatabase: { name: interviewpro-db, property: connectionString } }
+      - { key: REDIS_URL, fromService: { type: redis, name: interviewpro-redis, property: connectionString } }
+      - { key: ALLOWED_HOSTS, sync: false }          # e.g. interviewpro-api.onrender.com
+      - { key: CORS_ALLOWED_ORIGINS, sync: false }   # your Vercel URL
+      - { key: CSRF_TRUSTED_ORIGINS, sync: false }
+      - { key: FRONTEND_URL, sync: false }
+      - { key: PAYMENT_PROVIDER, value: razorpay }
+      - { key: RAZORPAY_KEY_ID, sync: false }
+      - { key: RAZORPAY_KEY_SECRET, sync: false }
+      - { key: RAZORPAY_WEBHOOK_SECRET, sync: false }
+      - { key: AI_PROVIDER, value: mock }            # set to openai | anthropic and add AI_API_KEY + AI_MODEL
+      - { key: AI_API_KEY, sync: false }
+      - { key: CODE_EXECUTOR, value: disabled }      # judge0 | sandbox once configured
+      - { key: EMAIL_BACKEND, sync: false }
+      - { key: AWS_STORAGE_BUCKET_NAME, sync: false } # private object storage for resumes and recordings
+      - { key: AWS_ACCESS_KEY_ID, sync: false }
+      - { key: AWS_SECRET_ACCESS_KEY, sync: false }
+      - { key: AWS_S3_ENDPOINT_URL, sync: false }
+      - { key: VIDEO_TURN_URLS, sync: false }
+      - { key: VIDEO_TURN_SECRET, sync: false }
+
+  - type: worker
+    name: interviewpro-worker
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: celery -A config worker -B -l info
+    envVars:
+      - { fromService: { type: web, name: interviewpro-api, envVarKey: DJANGO_SETTINGS_MODULE }, key: DJANGO_SETTINGS_MODULE }
+      - { fromService: { type: web, name: interviewpro-api, envVarKey: SECRET_KEY }, key: SECRET_KEY }
+      - { key: DATABASE_URL, fromDatabase: { name: interviewpro-db, property: connectionString } }
+      - { key: REDIS_URL, fromService: { type: redis, name: interviewpro-redis, property: connectionString } }
+      - { key: ALLOWED_HOSTS, value: "*" }
+
+  - type: redis
+    name: interviewpro-redis
+    ipAllowList: []   # internal only
+    plan: free
+
+databases:
+  - name: interviewpro-db
+    plan: free
