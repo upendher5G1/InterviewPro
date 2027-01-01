@@ -7,6 +7,8 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 AI_PROVIDER = "mock"
 CODE_EXECUTOR = "disabled"
 PAYMENT_PROVIDER = "mock"
+HEALTH_CHECK_REDIS = False
+
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
